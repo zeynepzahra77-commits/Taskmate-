@@ -1,0 +1,130 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TaskMate Lahore</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f5f7f6;color:#18251f}
+header{background:#123d2b;color:white;padding:22px 18px;border-radius:0 0 22px 22px}
+header h1{margin:0;font-size:27px}
+header p{margin:7px 0 0;color:#d4e9dc}
+main{padding:18px;max-width:650px;margin:auto}
+h2{font-size:20px}
+.card{background:white;padding:16px;border-radius:15px;margin:13px 0;box-shadow:0 3px 14px #0000000b}
+input,textarea,button{width:100%;padding:13px;margin:6px 0;border-radius:10px;border:1px solid #dce4df;font-size:15px}
+textarea{min-height:75px}
+button{background:#17643f;color:white;border:0;font-weight:bold;cursor:pointer}
+button.secondary{background:#e7f2eb;color:#17643f}
+button.danger{background:#fff0ed;color:#b63d2c}
+.task{border:1px solid #e4ebe6}
+.price{font-size:20px;color:#17643f;font-weight:bold}
+.muted{color:#748078;font-size:13px}
+nav{display:flex;gap:8px;margin:15px 0}
+nav button{font-size:13px;padding:12px 5px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<header>
+<h1>TaskMate</h1>
+<p>Your nearby help, Lahore.</p>
+</header>
+<main>
+<nav>
+<button onclick="show('home')">Home</button>
+<button onclick="show('post')">Post Task</button>
+<button onclick="show('mine')">My Tasks</button>
+</nav>
+
+<section id="home">
+<h2>Available Tasks</h2>
+<div id="available"></div>
+</section>
+
+<section id="post" class="hidden">
+<div class="card">
+<h2>Post a Task</h2>
+<input id="taskTitle" placeholder="Task title">
+<textarea id="taskDesc" placeholder="Describe what help you need"></textarea>
+<input id="taskLocation" placeholder="Location in Lahore">
+<input id="taskPay" type="number" placeholder="Payment in PKR">
+<button onclick="postTask()">Publish Task</button>
+</div>
+</section>
+
+<section id="mine" class="hidden">
+<h2>My Tasks</h2>
+<div id="myTasks"></div>
+</section>
+</main>
+
+<script>
+let tasks=JSON.parse(localStorage.getItem("taskmateTasks")||"[]");
+
+function save(){
+ localStorage.setItem("taskmateTasks",JSON.stringify(tasks));
+ render();
+}
+function show(page){
+ ["home","post","mine"].forEach(id=>
+ document.getElementById(id).classList.toggle("hidden",id!==page));
+ render();
+}
+function postTask(){
+ const title=document.getElementById("taskTitle").value.trim();
+ const desc=document.getElementById("taskDesc").value.trim();
+ const location=document.getElementById("taskLocation").value.trim();
+ const pay=Number(document.getElementById("taskPay").value);
+ if(!title||!desc||!location||pay<=0){
+ alert("Please fill all fields and enter a valid payment.");
+ return;
+ }
+ tasks.unshift({id:Date.now(),title,desc,location,pay,status:"Available",owner:true});
+ ["taskTitle","taskDesc","taskLocation","taskPay"].forEach(id=>document.getElementById(id).value="");
+ save();
+ show("mine");
+}
+function acceptTask(id){
+ const task=tasks.find(t=>t.id===id);
+ if(!task||task.status!=="Available")return;
+ task.status="Reserved";
+ task.helper=true;
+ save();
+}
+function cancelTask(id){
+ const task=tasks.find(t=>t.id===id);
+ if(!task)return;
+ if(task.helper){task.status="Available";task.helper=false;}
+ else{task.status="Cancelled";}
+ save();
+}
+function completeTask(id){
+ const task=tasks.find(t=>t.id===id);
+ if(task)task.status="Completed";
+ save();
+}
+function render(){
+ document.getElementById("available").innerHTML=tasks.filter(t=>t.status==="Available"&&!t.owner).map(t=>`
+ <div class="card task"><h3>${safe(t.title)}</h3>
+ <p>${safe(t.desc)}</p><p>📍 ${safe(t.location)}</p>
+ <div class="price">Rs. ${t.pay}</div>
+ <button onclick="acceptTask(${t.id})">Accept Task</button></div>`).join("")||'<p class="muted">No available tasks yet. Be the first to post one!</p>';
+
+ document.getElementById("myTasks").innerHTML=tasks.filter(t=>t.owner||t.helper).map(t=>`
+ <div class="card task"><h3>${safe(t.title)}</h3>
+ <p>${safe(t.location)} · Rs. ${t.pay}</p>
+ <p class="muted">Status: ${t.status}</p>
+ ${t.status==="Reserved"&&t.helper?`<button onclick="completeTask(${t.id})">Mark Completed</button><button class="danger" onclick="cancelTask(${t.id})">Cancel Task</button>`:""}
+ ${t.status==="Available"&&t.owner?`<button class="danger" onclick="cancelTask(${t.id})">Cancel Task</button>`:""}
+ </div>`).join("")||'<p class="muted">You have not posted or accepted any tasks.</p>';
+}
+function safe(s){
+ return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+render();
+</script>
+</body>
+</html>
